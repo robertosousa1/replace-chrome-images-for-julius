@@ -1,76 +1,77 @@
-(function ($) {
+(() => {
+  const RESCAN_INTERVAL_MS = 3000;
 
-    var self = $.nJulius = new function () { };
+  const images = [
+    'imgs/01.jpg',
+    'imgs/02.jpeg',
+    'imgs/03.jpeg',
+    'imgs/04.png',
+    'imgs/05.jpg',
+    'imgs/06.jpg',
+    'imgs/07.jpg',
+    'imgs/08.jpg',
+  ].map((path) => chrome.runtime.getURL(path));
 
-    $.extend(self, {
+  const logoBackground = chrome.runtime.getURL('imgs/04.png');
 
-        nJuliusBackgrounds: [
-            'https://raw.githubusercontent.com/robertosousa1/replace-chrome-images-for-julius/master/imgs/04.png'
-        ],
+  const logoSelector = ['[class*=logo]', '[class*=header]', '[id*=header]', '[id*=logo]']
+    .flatMap((selector) => [selector, `${selector} span`, `${selector} h1`, `${selector} a`])
+    .join(',');
 
-        nJuliusImgs: [
-            'https://raw.githubusercontent.com/robertosousa1/replace-chrome-images-for-julius/master/imgs/01.jpg',
-            'https://raw.githubusercontent.com/robertosousa1/replace-chrome-images-for-julius/master/imgs/02.jpeg',
-            'https://raw.githubusercontent.com/robertosousa1/replace-chrome-images-for-julius/master/imgs/03.jpeg',
-            'https://raw.githubusercontent.com/robertosousa1/replace-chrome-images-for-julius/master/imgs/04.png',
-            'https://raw.githubusercontent.com/robertosousa1/replace-chrome-images-for-julius/master/imgs/05.jpg',
-            'https://raw.githubusercontent.com/robertosousa1/replace-chrome-images-for-julius/master/imgs/06.jpg',
-            'https://raw.githubusercontent.com/robertosousa1/replace-chrome-images-for-julius/master/imgs/07.jpg',
-            'https://raw.githubusercontent.com/robertosousa1/replace-chrome-images-for-julius/master/imgs/08.jpg',
-        ],
+  const randomImage = () => images[Math.floor(Math.random() * images.length)];
 
-        handleImages: function (lstImgs, time) {
-            $.each($('img'), function (i, item) {
-                if ($.inArray($(item).attr('src'), lstImgs) == -1) {
-                    var h = $(item).height();
-                    var w = $(item).width();
+  function replaceImage(img) {
+    if (images.includes(img.currentSrc || img.src)) return;
 
-                    if (h > 0 && w > 0) {
-                        $(item).css('width', w + 'px').css('height', h + 'px');
-                        $(item).attr('src', lstImgs[Math.floor(Math.random() * lstImgs.length)]);
-                    }
-                    else {
-                        $(item).load(function () {
-                            if ($.inArray($(item).attr('src'), lstImgs) == -1) {
-                                var h = $(item).height();
-                                var w = $(item).width();
-                                $(item).css('width', w + 'px').css('height', h + 'px');
-                                $(item).attr('src', lstImgs[Math.floor(Math.random() * lstImgs.length)]);
-                            }
-                        });
-                    }
-                }
-            });
+    // Not laid out yet (or hidden): the load listener or the next scan gets it.
+    if (img.clientWidth === 0 || img.clientHeight === 0) return;
 
-            if (time > 0) {
-                setTimeout(function () { self.handleImages(lstImgs, time); }, time);
-            }
-        },
+    // Lock the current size so the page layout does not shift.
+    const { width, height } = getComputedStyle(img);
+    img.style.width = width;
+    img.style.height = height;
 
-        handleLogo: function (bgImgs, time) {
-            $backgroundImages = $(
-                '[class*=logo], [class*=header], [id*=header], [id*=logo],' +
-                '[class*=logo] span, [class*=header] span, [id*=header] span, [id*=logo] span,' +
-                '[class*=logo] h1, [class*=header] h1, [id*=header] h1, [id*=logo] h1,' +
-                '[class*=logo] a, [class*=header] a, [id*=header] a, [id*=logo] a'
-            )
-                .filter(function () {
-                    backgroundImg = $(this).css('background-image');
-                    return backgroundImg && backgroundImg != 'none';
-                }
-                );
+    // srcset and <picture> sources take precedence over src.
+    img.removeAttribute('srcset');
+    if (img.parentElement?.localName === 'picture') {
+      img.parentElement
+        .querySelectorAll('source')
+        .forEach((source) => source.removeAttribute('srcset'));
+    }
 
-            $backgroundImages.each(function (i, item) {
-                $(item).css('background-image', 'url(' + bgImgs[Math.floor(Math.random() * bgImgs.length)] + ')');
-                $(item).css('background-position', '0 0');
-                $(item).css('background-repeat', 'no-repeat');
-                $(item).css('background-size', 'contain');
-            });
-        }
+    img.src = randomImage();
+  }
+
+  function replaceAllImages() {
+    document.querySelectorAll('img').forEach(replaceImage);
+  }
+
+  function replaceLogos() {
+    document.querySelectorAll(logoSelector).forEach((element) => {
+      if (getComputedStyle(element).backgroundImage === 'none') return;
+
+      Object.assign(element.style, {
+        backgroundImage: `url("${logoBackground}")`,
+        backgroundPosition: '0 0',
+        backgroundRepeat: 'no-repeat',
+        backgroundSize: 'contain',
+      });
     });
+  }
 
-    $(function () {
-        self.handleImages(self.nJuliusImgs, 3000);
-        self.handleLogo(self.nJuliusBackgrounds, 3000);
-    });
-})(jQuery);
+  // "load" does not bubble, but it can be captured: this covers images that are
+  // added, lazy-loaded or changed after the first scan.
+  document.addEventListener(
+    'load',
+    (event) => {
+      if (event.target instanceof HTMLImageElement) replaceImage(event.target);
+    },
+    true
+  );
+
+  replaceAllImages();
+  replaceLogos();
+
+  // Catches images that were hidden and became visible without a new load.
+  setInterval(replaceAllImages, RESCAN_INTERVAL_MS);
+})();

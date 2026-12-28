@@ -1,0 +1,44 @@
+name: Publish to Chrome Web Store
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write # creates the GitHub release
+
+concurrency:
+  group: chrome-web-store
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Check that the tag matches the manifest version
+        run: |
+          version="$(jq -r .version manifest.json)"
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match manifest version $version"
+            exit 1
+          fi
+      - name: Package
+        id: package
+        run: |
+          zip="$(node scripts/package.mjs)"
+          echo "zip=$zip" >> "$GITHUB_OUTPUT"
+      - name: Upload and submit for review
+        run: node scripts/publish.mjs "$ZIP"
+        env:
+          ZIP: ${{ steps.package.outputs.zip }}
+          CWS_ITEM_ID: pjgibgekgjphdcnlpgckgjdjopmaipbj
+          CWS_PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
+          CWS_SERVICE_ACCOUNT_KEY: ${{ secrets.CWS_SERVICE_ACCOUNT_KEY }}
+      - name: Create GitHub release
+        run: gh release create "$GITHUB_REF_NAME" "$ZIP" --verify-tag --generate-notes
+        env:
+          ZIP: ${{ steps.package.outputs.zip }}
+          GH_TOKEN: ${{ github.token }}
