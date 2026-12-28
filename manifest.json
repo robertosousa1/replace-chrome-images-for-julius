@@ -1,20 +1,30 @@
 {
-  "manifest_version": 2,
+  "manifest_version": 3,
   "name": "nJulius",
-  "version": "1.0",
-  "description": "Replace all the images of chrome in photos Julius Rock, the father of Chris.",
+  "version": "2.0.0",
+  "description": "Substitui todas as imagens das páginas por fotos do Julius Rock, o pai do Chris.",
   "icons": {
-    "48": "./imgs/48x48.png",
-    "128": "./imgs/128x128.ico"
+    "48": "imgs/48x48.png",
+    "128": "imgs/128x128.png"
   },
   "content_scripts": [
     {
-      "matches": [
-        "*://*/*"
-      ],
-      "js": [
-        "jquery.js",
-        "nJulius.js"
+      "matches": ["*://*/*"],
+      "js": ["nJulius.js"]
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "matches": ["*://*/*"],
+      "resources": [
+        "imgs/01.jpg",
+        "imgs/02.jpeg",
+        "imgs/03.jpeg",
+        "imgs/04.png",
+        "imgs/05.jpg",
+        "imgs/06.jpg",
+        "imgs/07.jpg",
+        "imgs/08.jpg"
       ]
     }
   ]
